@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>A lotus for Eca</title>
+<meta name="claude:search" content="A glowing pink 3D lotus drawn as a constellation, with ECA engraved in light around its base. Drag to turn it, and tap it to make its stars form the name ECA.">
+<style>
+:root{color-scheme:dark;--sky:#0b0617;--glow:#2b0f33;--pink:#ffb3d9;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{margin:0;height:100%;overflow:hidden}
+body{background:radial-gradient(ellipse at 50% 55%,var(--glow),var(--sky) 65%)}
+canvas{position:fixed;inset:0;touch-action:none;cursor:pointer}
+button{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 22px);z-index:1;font:italic 1.1rem Georgia,serif;color:var(--pink);background:none;border:0;white-space:nowrap;cursor:pointer}
+p{position:fixed;left:16px;right:16px;top:calc(env(safe-area-inset-top,0px) + 8%);text-align:center;font:italic 1.5rem Georgia,serif;color:var(--pink);text-shadow:0 0 12px #ff3d9a;opacity:0;transition:opacity 1.2s;pointer-events:none;z-index:1}
+</style>
+</head>
+<body>
+<p id="msg"></p>
+<button id="mute" aria-label="Turn music on or off" style="left:auto;right:12px;transform:none;bottom:auto;top:calc(env(safe-area-inset-top,0px) + 12px)">♫ Music</button>
+<button id="btn">Tap the lotus</button>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const T=THREE, scene=new T.Scene(), cam=new T.PerspectiveCamera(45,1,.1,100);
+const ren=new T.WebGLRenderer({antialias:true,alpha:true});
+ren.setPixelRatio(Math.min(devicePixelRatio,2));
+document.body.appendChild(ren.domElement);
+function resize(){const a=innerWidth/innerHeight,d=Math.max(8,6.4/a);ren.setSize(innerWidth,innerHeight);cam.aspect=a;cam.position.set(0,.8+d*.36,d*.93);cam.lookAt(0,.8,0);cam.updateProjectionMatrix()}
+addEventListener('resize',resize);resize();
+
+function tex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'));return new T.CanvasTexture(c)}
+const dot=tex(64,64,g=>{const r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'#fff');r.addColorStop(.2,'rgba(255,150,205,.95)');r.addColorStop(1,'rgba(255,60,160,0)');g.fillStyle=r;g.fillRect(0,0,64,64)});
+const glow={transparent:true,depthWrite:false,blending:T.AdditiveBlending};
+const points=(g,size,color)=>new T.Points(g,new T.PointsMaterial({size,color,map:dot,...glow}));
+const geom=a=>new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(a,3));
+
+// Lotus: every petal is a chain of stars joined by lines
+const stars=[], links=[];
+function ring(n,len,wid,open,offset,y){
+  for(let i=0;i<n;i++){
+    const spin=i/n*Math.PI*2+offset;
+    const chain=(side,count)=>{let prev=-1;for(let j=0;j<=count;j++){
+      const t=j/count,w=wid*Math.pow(Math.sin(Math.PI*(.02+t*.98)),.75)*(1-t*.25),x=side*w;
+      const id=stars.push({x,y:t*len,z:-side*side*w*.9-t*t*t*len*.14,spin,open,base:y})-1;
+      if(prev>=0)links.push(prev,id);prev=id}};
+    chain(-1,13);chain(1,13);chain(0,8);
+  }
+}
+ring(10,2.3,.55,1.32,0,0);
+ring(8,2,.48,.9,.3,.08);
+ring(6,1.6,.38,.45,.1,.16);
+
+// Name: star positions sampled from the letters ECA
+const c=document.createElement('canvas');c.width=520;c.height=200;const g=c.getContext('2d');
+g.font='bold 170px Georgia,serif';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#fff';g.fillText('ECA',260,105);
+const d=g.getImageData(0,0,520,200).data, name=[];
+for(let y=0;y<200;y+=6)for(let x=0;x<520;x+=6)if(d[(y*520+x)*4+3]>120)name.push([(x-260)/105,1.1-(y-105)/105,0]);
+name.sort(()=>Math.random()-.5);
+
+const geo=geom(new Array(stars.length*3).fill(0)), pos=geo.attributes.position;
+geo.setIndex(links);
+const lines=new T.LineSegments(geo,new T.LineBasicMaterial({color:0xff5fae,...glow}));
+const pg=new T.BufferGeometry().setAttribute('position',pos);
+const dots=points(pg,.12,0xffc4e2);
+lines.frustumCulled=dots.frustumCulled=false;scene.add(lines,dots);
+
+const nl=[];name.forEach((p,i)=>{const q=name.slice(i+1).find(q=>Math.hypot(p[0]-q[0],p[1]-q[1])<.2);if(q)nl.push(...p,...q)});
+const nameLines=new T.LineSegments(geom(nl),new T.LineBasicMaterial({color:0xff5fae,...glow}));scene.add(nameLines);
+
+// ECA engraved in light around the base
+const band=tex(2048,150,g=>{g.strokeStyle=g.fillStyle='#ff8cc6';g.shadowColor='#ff3d9a';g.shadowBlur=14;g.lineWidth=3;
+  g.font='bold 90px Georgia,serif';g.textAlign='center';g.textBaseline='middle';
+  for(let i=0;i<4;i++){g.strokeText('ECA',256+i*512,77);g.fillText('🩷',512+i*512,77)}
+  g.fillRect(0,10,2048,3);g.fillRect(0,137,2048,3)});
+const base=new T.Mesh(new T.CylinderGeometry(1.3,1.3,.55,96,1,true),new T.MeshBasicMaterial({map:band,side:T.FrontSide,...glow}));
+base.position.y=-.35;scene.add(base);
+
+const sky=[];for(let i=0;i<500;i++)sky.push((Math.random()-.5)*50,Math.random()*30-10,-6-Math.random()*20);
+const skyStars=points(geom(sky),.13,0xffe3f2);scene.add(skyStars);
+
+// Heart formation, sparkle bursts, shooting star, chime
+const heart=stars.map((s,i)=>{const a=i*2.399,k=(i%3?1:.8+Math.random()*.2)/10;return [16*Math.sin(a)**3*k,1.2+(13*Math.cos(a)-5*Math.cos(2*a)-2*Math.cos(3*a)-Math.cos(4*a))*k]});
+const sparks=[...Array(90)].map(()=>({p:new T.Vector3(0,-99,0),v:new T.Vector3()}));
+const sg=geom(new Array(270).fill(-99)), burstDots=points(sg,.16,0xffd6ec);burstDots.frustumCulled=false;scene.add(burstDots);
+function burst(at){sparks.forEach(s=>{const a=Math.random()*6.3,r=.02+Math.random()*.06;s.p.copy(at);s.v.set(Math.cos(a)*r,Math.sin(a)*r,0)})}
+const meteor=new T.Line(geom([0,0,0,1.6,.7,0]),new T.LineBasicMaterial({color:0xffc4e2,...glow}));scene.add(meteor);
+let audio;
+function chime(){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;audio=audio||new A();audio.resume();
+  [523,659,784,1047,1319].forEach((f,i)=>{const o=audio.createOscillator(),a=audio.createGain(),s=audio.currentTime+i*.18;o.frequency.value=f;
+    a.gain.setValueAtTime(.0001,s);a.gain.exponentialRampToValueAtTime(.05,s+.02);a.gain.exponentialRampToValueAtTime(.0001,s+1.4);
+    o.connect(a).connect(audio.destination);o.start(s);o.stop(s+1.5)})}
+let state=0,hm=0,mix=0,rot=0,vel=.003,down=null,px=0,moved=0;
+const btn=document.getElementById('btn');
+const msg=document.getElementById('msg');
+
+// Music: plays music.mp3 from the same folder if present, otherwise an original music-box loop
+const song=new Audio('music.mp3');song.loop=true;song.volume=.6;
+let started=false,on=true,timer=null,step=0;
+const tune=[659,784,988,784,880,659,587,0,659,784,1047,988,784,880,659,0];
+function note(f,vol){const o=audio.createOscillator(),a=audio.createGain(),s=audio.currentTime;o.type='triangle';o.frequency.value=f;
+  a.gain.setValueAtTime(.0001,s);a.gain.exponentialRampToValueAtTime(vol,s+.02);a.gain.exponentialRampToValueAtTime(.0001,s+1.3);
+  o.connect(a).connect(audio.destination);o.start(s);o.stop(s+1.4)}
+function synth(){if(timer||!audio)return;timer=setInterval(()=>{if(on){const f=tune[step%16];if(f)note(f,.07);
+  if(step%4===0)note([165,131,196,147][(step/4)%4],.06)}step++},420)}
+function play(){if(timer)return;song.play().catch(e=>{if(e.name!=='AbortError')synth()})}
+function startMusic(){if(started)return;started=true;const A=window.AudioContext||window.webkitAudioContext;if(A){audio=audio||new A();audio.resume()}play()}
+document.getElementById('mute').onclick=e=>{if(!started){on=true;startMusic()}else{on=!on;if(on)play();else song.pause()}
+  e.target.textContent=on?'♫ Music':'♫ Off'};
+function toggle(){startMusic();state=(state+1)%3;chime();burst(new T.Vector3(0,1,0));
+  btn.textContent=['Tap the lotus','Tap once more','Tap to bloom again'][state];
+  if(state)msg.textContent=state===1?'The stars know your name':'This one bloomed for you';
+  msg.style.opacity=state?1:0}
+btn.onclick=toggle;
+const el=ren.domElement, ray=new T.Raycaster();
+el.onpointerdown=e=>{down=true;px=e.clientX;moved=0;el.setPointerCapture(e.pointerId)};
+el.onpointermove=e=>{if(down){const dx=e.clientX-px;moved+=Math.abs(dx);vel=dx*.008;rot+=vel;px=e.clientX}};
+el.onpointerup=e=>{down=false;if(moved>8)return;
+  ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},cam);
+  if(ray.ray.distanceToPoint(new T.Vector3(0,.8,0))<2.4)toggle();
+  else burst(ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,0,1),0),new T.Vector3())||new T.Vector3())};
+el.onpointercancel=()=>down=false;
+
+const clock=new T.Clock(), v=new T.Vector3(), X=new T.Vector3(1,0,0), Y=new T.Vector3(0,1,0);
+(function loop(){
+  requestAnimationFrame(loop);const t=clock.getElapsedTime();
+  if(!down){vel+=(.003-vel)*.04;rot+=vel}
+  mix+=((state?1:0)-mix)*.035;hm+=((state===2?1:0)-hm)*.035;
+  sparks.forEach((s,i)=>{s.v.y-=.0009;s.v.multiplyScalar(.97);s.p.add(s.v);sg.attributes.position.setXYZ(i,s.p.x,s.p.y,s.p.z)});sg.attributes.position.needsUpdate=true;
+  const m=t%6;meteor.position.set(7-m*10,7-m*4.4,-8);meteor.material.opacity=Math.max(0,1-m);
+  let bloom=Math.min(t/4,1);bloom=bloom*bloom*(3-2*bloom);
+  stars.forEach((s,i)=>{
+    v.set(s.x,s.y,s.z).applyAxisAngle(X,.06+(s.open-.06)*bloom+Math.sin(t*1.3+s.spin)*.025);
+    v.y+=s.base+Math.sin(t)*.08;v.z+=.18;v.applyAxisAngle(Y,s.spin+rot);
+    const n=name[i%name.length],tw=Math.sin(t*3+i)*.008;
+    const x=v.x+(n[0]-v.x)*mix,y=v.y+(n[1]-v.y)*mix,h=heart[i];
+    pos.setXYZ(i,x+(h[0]-x)*hm+tw,y+(h[1]-y)*hm+tw,v.z*(1-mix))});
+  pos.needsUpdate=true;
+  lines.material.opacity=Math.max(0,1-mix*3)*(.55+.15*Math.sin(t*2));
+  dots.material.size=.12+.015*Math.sin(t*2.5);
+  nameLines.material.opacity=Math.pow(mix,6)*.8*(1-hm);
+  base.rotation.y=rot;base.material.opacity=1-mix;
+  skyStars.material.opacity=.7+.2*Math.sin(t*.9);
+  ren.render(scene,cam);
+})();
+</script>
+</body>
+</html>
